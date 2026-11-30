@@ -586,7 +586,7 @@
                     border-radius: 12px;
                 }
 
-                #charts-controls button, #charts-controls select, #chart-limit {
+                #charts-controls button, #charts-controls select, #charts-controls input {
                     box-sizing: border-box;
                     min-height: 40px;
                     margin: 0;
@@ -605,7 +605,7 @@
                     border-color: transparent;
                 }
 
-                #charts-controls button:hover, #charts-controls select:hover, #chart-limit:hover {
+                #charts-controls button:hover, #charts-controls select:hover, #charts-controls input:hover {
                     background: #254477;
                     border-color: #7ba8e9;
                     color: white;
@@ -618,7 +618,7 @@
                     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.2);
                 }
 
-                #charts-controls button:focus-visible, #charts-controls select:focus-visible, #chart-limit:focus-visible {
+                #charts-controls button:focus-visible, #charts-controls select:focus-visible, #charts-controls input:focus-visible {
                     outline: 2px solid #b7d8ff;
                     outline-offset: 3px;
                 }
@@ -746,7 +746,7 @@
                 }
 
                 @media (prefers-reduced-motion: reduce) {
-                    #charts-controls button, #charts-controls select, #chart-limit { transition: none; }
+                    #charts-controls button, #charts-controls select, #charts-controls input { transition: none; }
                 }
 
                 .match-dashboard #controls {
@@ -883,6 +883,15 @@
                                         <input id="chart-limit" type="number" min="5" max="100" step="1" value="20"
                                                onchange="updateChart()">
                                     </div>
+                                    <div class="chart-mode-control">
+                                        <label for="chart-start-date">From (UTC)</label>
+                                        <input id="chart-start-date" type="date" onchange="updateChart()">
+                                    </div>
+                                    <div class="chart-mode-control">
+                                        <label for="chart-end-date">To (UTC)</label>
+                                        <input id="chart-end-date" type="date" onchange="updateChart()">
+                                    </div>
+                                    <button type="button" onclick="document.getElementById('chart-start-date').value = ''; document.getElementById('chart-end-date').value = ''; updateChart()">Clear dates</button>
                                     <button type="button" onclick="updateChart()">Refresh</button>
                                 {% endif %}
                             </div>
@@ -2077,6 +2086,12 @@
 
             const request = ++chartRequest;
             const status = document.getElementById('chart-status');
+            const startDate = document.getElementById('chart-start-date').value;
+            const endDate = document.getElementById('chart-end-date').value;
+            if (startDate && endDate && startDate > endDate) {
+                status.textContent = 'The start date must be on or before the end date.';
+                return;
+            }
             const metricTitle = view === 'objective' ? matchObjective.replaceAll('_', ' ') : view;
             const title = daily ? `${metricTitle} (daily)` : metricTitle;
 
@@ -2110,7 +2125,12 @@
                     dates.add(date);
                 }
 
-                const rawLabels = Array.from(dates).sort();
+                const allLabels = Array.from(dates).sort();
+                const firstIndex = startDate ? allLabels.findIndex(date => date >= startDate) : 0;
+                const sliceStart = firstIndex === -1 ? allLabels.length : firstIndex;
+                const endIndex = endDate ? allLabels.findIndex(date => date > endDate) : -1;
+                const sliceEnd = endIndex === -1 ? allLabels.length : endIndex;
+                const rawLabels = allLabels.slice(sliceStart, sliceEnd);
                 const totalPlayers = byPlayer.size;
 
                 const sortedEntries = Array.from(byPlayer.entries()).sort(([idA], [idB]) => {
@@ -2137,7 +2157,7 @@
                         hidden: hiddenChartPlayers.has(id),
                         baseAlpha,
                         baseWidth,
-                        data: chartMetricValues(rawLabels, values, view, mode),
+                        data: chartMetricValues(allLabels, values, view, mode).slice(sliceStart, sliceEnd),
                         borderColor: withChartOpacity(color, baseAlpha),
                         backgroundColor: color,
                         borderWidth: baseWidth,
@@ -2271,7 +2291,9 @@
                 const hasValues = datasets.some(ds => ds.data.some(v => v !== null));
                 status.textContent = hasValues ? `Showing ${datasets.length} of ${totalPlayers} players by placement.` : daily && rawLabels.length
                     ? 'Daily gains need snapshots on two consecutive days.'
-                    : 'No metrics recorded for this match yet.';
+                    : startDate || endDate
+                        ? 'No metrics recorded in this date range.'
+                        : 'No metrics recorded for this match yet.';
             } catch (error) {
                 if (request !== chartRequest) return;
                 status.textContent = error.message || 'Could not load metrics. Use Refresh to try again.';
