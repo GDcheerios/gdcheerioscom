@@ -2457,27 +2457,45 @@
                     const data = JSON.parse(event.data);
 
                     if (data.type === 'refreshed' && data.match_ids.includes(matchId) && data.user_id) {
-                        const player = players.get(Number(data.user_id));
-                        const user = await getUser(data.user_id);
-                        if (!player) {
-                            await addPlayer(data.user_id);
-                            sort();
-                            return;
+                        const userId = Number(data.user_id);
+                        const player = players.get(userId);
+                        const user = await getUser(userId);
+                        const affectedIds = new Set((user.placement_map ?? []).map(([id]) => Number(id)));
+
+                        if (player && player.placement !== user.placement) {
+                            const first = Math.min(player.placement, user.placement);
+                            const last = Math.max(player.placement, user.placement);
+                            for (const other of players.values()) {
+                                if (other.placement >= first && other.placement <= last) {
+                                    affectedIds.add(other.id);
+                                }
+                            }
                         }
 
-                        await Promise.all(
-                            user.placement_map.map(([id]) => {
-                                const p = players.get(id);
-                                return p ? p.refresh() : Promise.resolve();
-                            })
-                        );
-
-                        player.updateData(user);
-                        player.render();
-                        if (player.id === ID) {
-                            youCard.updateData(user);
-                            youCard.render();
+                        if (player) {
+                            player.updateData(user);
+                            player.render();
+                            if (userId === ID) {
+                                youCard.updateData(user);
+                                youCard.render();
+                            }
+                        } else {
+                            await addPlayer(userId);
                         }
+
+                        affectedIds.delete(userId);
+                        await Promise.allSettled(Array.from(affectedIds, async id => {
+                            const other = players.get(id);
+                            if (!other) return;
+
+                            const updated = await getUser(id);
+                            other.updateData(updated);
+                            other.render();
+                            if (id === ID) {
+                                youCard.updateData(updated);
+                                youCard.render();
+                            }
+                        }));
 
                         sort();
                     }
@@ -2787,7 +2805,6 @@
                 sort();
             }
         }
-
     </script>
     </body>
 </html>
