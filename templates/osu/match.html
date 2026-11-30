@@ -2606,6 +2606,7 @@
             selectedPlayer = null;
             players.clear();
             playersList.replaceChildren();
+            document.getElementById('search-input').value = '';
             await Promise.all({{ player_ids | tojson }}.map(playerId => addPlayer(playerId)));
             sort();
             await updateChart();
