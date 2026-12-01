@@ -1005,7 +1005,7 @@
             });
         }
         let selectedPlayer = null;
-        let showingBestScores = false;
+        let showingBestScores = {{ match.ended | tojson }};
 
         const numberAnimations = new WeakMap();
 
@@ -2438,13 +2438,13 @@
         function getScoreObjectiveValue(scoreCard, objective) {
             switch (objective) {
                 case "total_score":
-                    return scoreCard.score || 0;
+                    return Number(scoreCard.score) || 0;
                 case "ranked_score":
-                    return scoreCard.score || 0;
+                    return Number(scoreCard.score) || 0;
                 case "pp":
-                    return scoreCard.pp || 0;
+                    return Number(scoreCard.pp) || 0;
                 case "reconstructed_pp":
-                    return scoreCard.pp || 0;
+                    return Number(scoreCard.pp) || 0;
                 case "accuracy":
                     return (scoreCard.accuracy || 0) * 100;
                 default:
