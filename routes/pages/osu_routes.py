@@ -33,6 +33,20 @@ def osu_match(id):
         """,
         params=(id,)
     )]
+    titles = environment.database.fetch_all_to_dict(
+        """
+        SELECT t.user_id,
+               u.username,
+               u.avatar,
+               t.title,
+               t.title_metric,
+               t.suffix
+        FROM osu.titles t
+        JOIN osu.users u ON t.user_id = u.id
+        WHERE match_id = %s
+        """,
+        params=(id,)
+    )
 
     print(team_ids)
 
@@ -76,5 +90,6 @@ def osu_match(id):
         player_ids=player_ids,
         recent_scores=recent_scores,
         best_scores=best_scores,
-        team_ids=team_ids
+        team_ids=team_ids,
+        titles=titles
     )

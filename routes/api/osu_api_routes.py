@@ -321,7 +321,7 @@ def create_match():
     }
 
 
-@osu_api_blueprint.post('/osu/end-match/<id>')
+@osu_api_blueprint.post('/osu/end-match/<int:id>')
 def end_match(id):
     match = environment.database.fetch_to_dict("SELECT * FROM osu.matches WHERE id = %s", params=(id,))
     if str(Account.id_from_session(request.cookies.get("session"))) != str(match["opener_id"]):
@@ -344,6 +344,125 @@ def end_match(id):
             params=(json.dumps(_json_safe(user)), user["id"], id)
         )
 
+    # titles
+    # delete just incase
+    environment.database.execute(
+        "DELETE FROM osu.titles WHERE match_id = %s;",
+        params=(id,)
+    )
+
+    environment.database.execute(
+        """
+        WITH deltas AS (
+            SELECT
+                user_id,
+                reconstructed_pp AS pp_gained,
+                (ending_stats->>'playcount')::int - (starting_stats->>'playcount')::int AS plays_gained,
+                (ending_stats->>'total_hits')::int - (starting_stats->>'total_hits')::int AS hits_gained,
+                (ending_stats->>'total_score')::bigint - (starting_stats->>'total_score')::bigint AS score_gained,
+                (starting_stats->>'global_rank')::int - (ending_stats->>'global_rank')::int AS ranks_climbed,
+                ((ending_stats->>'grade_ss')::int + (ending_stats->>'grade_ssh')::int)
+                    - ((starting_stats->>'grade_ss')::int + (starting_stats->>'grade_ssh')::int) AS ss_gained
+            FROM osu.match_users
+            WHERE match_id = %s
+              AND starting_stats <> '{}'::jsonb
+              AND ending_stats IS NOT NULL
+        ),
+             ranked_deltas AS (
+                 SELECT
+                     *,
+                     RANK() OVER (ORDER BY plays_gained DESC) AS plays_rank,
+                     RANK() OVER (ORDER BY pp_gained DESC) AS pp_rank,
+                     RANK() OVER (ORDER BY hits_gained DESC) AS hits_rank,
+                     RANK() OVER (ORDER BY score_gained DESC) AS score_rank,
+                     RANK() OVER (ORDER BY ranks_climbed DESC) AS climb_rank,
+                     RANK() OVER (ORDER BY ss_gained DESC) AS ss_rank
+                 FROM deltas
+             ),
+             daily_peaks AS (
+                 SELECT
+                     user_id,
+                     MAX(objective) AS max_daily_objective,
+                     MAX(plays) AS max_daily_plays
+                 FROM osu.match_metrics
+                 WHERE match_id = %s
+                 GROUP BY user_id
+             ),
+             ranked_daily AS (
+                 SELECT
+                     user_id,
+                     max_daily_objective,
+                     max_daily_plays,
+                     RANK() OVER (ORDER BY max_daily_objective DESC) AS daily_obj_rank,
+                     RANK() OVER (ORDER BY max_daily_plays DESC) AS daily_plays_rank
+                 FROM daily_peaks
+             ),
+             score_peaks AS (
+                 SELECT
+                     s.user_id,
+                     MAX(s.pp) AS max_play_pp,
+                     MAX(s.score) AS max_play_score
+                 FROM osu.scores s
+                          JOIN osu.match_users mu ON s.user_id = mu.user_id
+                          JOIN osu.matches m ON mu.match_id = m.id
+                 WHERE mu.match_id = %s
+                   AND s.submitted_at BETWEEN m.started_at AND m.ended_at
+                 GROUP BY s.user_id
+             ),
+             ranked_scores AS (
+                 SELECT
+                     user_id,
+                     max_play_pp,
+                     max_play_score,
+                     RANK() OVER (ORDER BY max_play_pp DESC NULLS LAST) AS play_pp_rank,
+                     RANK() OVER (ORDER BY max_play_score DESC) AS play_score_rank
+                 FROM score_peaks
+             )
+        INSERT INTO osu.titles (match_id, user_id, title, title_metric, suffix)
+        -- Overall match titles
+        SELECT %s, user_id, 'The No Life', plays_gained, 'Plays'
+        FROM ranked_deltas WHERE plays_rank = 1 AND plays_gained > 0
+    
+        UNION ALL
+        SELECT %s, user_id, 'PP Farmer', pp_gained, 'PP farmed'
+        FROM ranked_deltas WHERE pp_rank = 1 AND pp_gained > 0
+    
+        UNION ALL
+        SELECT %s, user_id, 'The Keyboard Destroyer', hits_gained, 'Circles clicked'
+        FROM ranked_deltas WHERE hits_rank = 1 AND hits_gained > 0
+    
+        UNION ALL
+        SELECT %s, user_id, 'The Game Enjoyer', score_gained, 'Score achieved'
+        FROM ranked_deltas WHERE score_rank = 1 AND score_gained > 0
+    
+        UNION ALL
+        SELECT %s, user_id, 'The Prodigy', ranks_climbed, 'Ranks climbed'
+        FROM ranked_deltas WHERE climb_rank = 1 AND ranks_climbed > 0
+    
+        UNION ALL
+        SELECT %s, user_id, 'Perfectionist', ss_gained, 'SS achieved'
+        FROM ranked_deltas WHERE ss_rank = 1 AND ss_gained > 0
+    
+        -- Single-day peak titles
+        UNION ALL
+        SELECT %s, user_id, 'The Pop Off', max_daily_objective, 'Objective achieved in one day'
+        FROM ranked_daily WHERE daily_obj_rank = 1 AND max_daily_objective > 0
+    
+        UNION ALL
+        SELECT %s, user_id, 'The Free Day', max_daily_plays, 'Plays achieved in one day'
+        FROM ranked_daily WHERE daily_plays_rank = 1 AND max_daily_plays > 0
+    
+        -- Best single-play titles
+        UNION ALL
+        SELECT %s, user_id, 'Peak Performer', max_play_pp, 'PP play'
+        FROM ranked_scores WHERE play_pp_rank = 1 AND max_play_pp > 0
+    
+        UNION ALL
+        SELECT %s, user_id, 'High Scorer', max_play_score, 'Score play'
+        FROM ranked_scores WHERE play_score_rank = 1 AND max_play_score > 0;
+        """,
+        params=(id,) * 13
+    )
     return {"success": True}
 
 

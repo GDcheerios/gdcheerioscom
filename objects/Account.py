@@ -115,14 +115,25 @@ class Account:
                 self.osu_matches = database.fetch_all_to_dict(
                     """
                     SELECT m.id, m.name, m.open, m.pinned, m.ended, m.started_at, m.opener_id, m.ended_at,
-                           (SELECT count (*) FROM osu.match_users where match_id = m.id) as users,
+                           (SELECT count(*) FROM osu.match_users WHERE match_id = m.id) AS users,
+                           COALESCE(
+                                   (
+                                       SELECT json_agg(t.title)
+                                       FROM osu.titles t
+                                       WHERE t.match_id = m.id
+                                         AND t.user_id = mu.user_id
+                                   ),
+                                   '[]'::json
+                           ) AS titles,
                            mu.*
                     FROM osu.matches m
-                             join osu.match_users mu
-                                  on m.id = mu.match_id
-                    where mu.user_id = %s
-                    order by m.started_at desc
-                    """, params=(osu_id,))
+                             JOIN osu.match_users mu
+                                  ON m.id = mu.match_id
+                    WHERE mu.user_id = %s
+                    ORDER BY m.started_at DESC
+                    """,
+                    params=(osu_id,)
+                )
 
             load_task.done_subtask("initialize data", "fetch osu matches")
 

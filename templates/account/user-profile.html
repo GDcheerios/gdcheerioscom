@@ -1387,6 +1387,13 @@
                                         <span style="display: inline-block; margin-bottom: 7px; padding: 4px 7px; border: 1px solid #4b4552; border-radius: 4px; background: #29232f; color: #cec1e0; font-size: 10px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase;">Official match</span>
                                     {% endif %}
                                     <h3 style="margin: 0; color: #ded7dc; font-size: 18px; font-weight: 700; overflow-wrap: anywhere;">{{ match.name }}</h3>
+                                    {% if match.titles %}
+                                        <ul aria-label="Earned osu! titles" style="display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none;">
+                                            {% for title in match.titles %}
+                                                <li style="padding: 4px 8px; border: 1px solid #65502d; border-radius: 6px; background: #302615; color: #ffd88a; font-size: 12px; overflow-wrap: anywhere;">{{ title }}</li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% endif %}
                                 </div>
                                 <span style="padding: 4px 9px; border-radius: 6px; background: #29232b; color: #e4c4d6; font-size: 12px;">{{ 'Finished' if match.ended else ('Open' if match.open else 'In progress') }}</span>
                             </header>

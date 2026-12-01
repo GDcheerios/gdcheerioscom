@@ -753,6 +753,51 @@
                     flex-wrap: wrap;
                 }
 
+                .match-achievements {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+                    gap: 8px;
+                    max-width: 760px;
+                    margin: 16px auto;
+                    padding: 0 12px;
+                    list-style: none;
+                    text-align: left;
+                }
+
+                .match-achievement {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 10px 12px;
+                    border: 1px solid rgba(100, 150, 220, 0.35);
+                    border-radius: 12px;
+                    background: rgba(25, 45, 90, 0.45);
+                }
+
+                .match-achievement img {
+                    flex: none;
+                    border-radius: 50%;
+                    object-fit: cover;
+                }
+
+                .match-achievement-details {
+                    min-width: 0;
+                    overflow-wrap: anywhere;
+                    font-size: 14px;
+                    line-height: 1.4;
+                }
+
+                .match-achievement-player {
+                    display: block;
+                    color: #b8c7e0;
+                    font-size: 12px;
+                }
+
+                .match-achievement-score {
+                    color: #b5d5ff;
+                    font-variant-numeric: tabular-nums;
+                }
+
                 @media (max-width: 900px) {
                     .match-dashboard {
                         grid-template-columns: minmax(0, 1fr);
@@ -785,6 +830,20 @@
                         Objective: {{ match.objective.replace('_', ' ') | upper }}
                     </p>
                 </div>
+                {% if titles %}
+                    <ul class="match-achievements" aria-label="Match achievements">
+                        {% for title in titles %}
+                            <li class="match-achievement">
+                                <img src="{{ title.avatar }}" alt="" width="32" height="32">
+                                <div class="match-achievement-details">
+                                    <span class="match-achievement-player">{{ title.username }}</span>
+                                    <strong>{{ title.title }}</strong>
+                                    <span class="match-achievement-score"> {{ "{:,}".format(title.title_metric) }} {{ title.suffix }}</span>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
             </div>
             <div class="match-dashboard">
                 <div class="osu-box match-player-panel">
