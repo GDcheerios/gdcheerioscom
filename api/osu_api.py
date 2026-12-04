@@ -570,9 +570,7 @@ def get_best_scores(match_id: int, limit: int = 5):
                                  to_json(s.*) ->>
                                  CASE LOWER(TRIM(match.objective::text))
                                      WHEN 'reconstructed_pp' THEN 'pp'
-                                     WHEN 'total_score' THEN 'score'
-                                     WHEN 'ranked_score' THEN 'score'
-                                     ELSE LOWER(TRIM(match.objective::text))
+                                     ELSE 'score'
                                      END
                                  )::numeric,
                              0
