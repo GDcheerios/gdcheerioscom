@@ -1006,6 +1006,7 @@
         }
         let selectedPlayer = null;
         let showingBestScores = {{ match.ended | tojson }};
+        let scoreListVersion = 0;
 
         const numberAnimations = new WeakMap();
 
@@ -2435,70 +2436,46 @@
             }, 60000)
         }
 
-        function getScoreObjectiveValue(scoreCard, objective) {
-            switch (objective) {
-                case "total_score":
-                    return Number(scoreCard.score) || 0;
-                case "ranked_score":
-                    return Number(scoreCard.score) || 0;
-                case "pp":
-                    return Number(scoreCard.pp) || 0;
-                case "reconstructed_pp":
-                    return Number(scoreCard.pp) || 0;
-                case "accuracy":
-                    return (scoreCard.accuracy || 0) * 100;
-                default:
-                    return scoreCard.submitted_at || 0;
+        function getScoreOrderValue(scoreCard) {
+            if (!showingBestScores) {
+                return new Date(scoreCard.submitted_at).getTime() || 0;
             }
+            const byPP = matchObjective.trim().toLowerCase() === 'reconstructed_pp';
+            return Number(byPP ? scoreCard.pp : scoreCard.score) || 0;
         }
 
-        async function addScore(id) {
-            if (scores.get(id)) return;
-            console.log(`Adding score with ID: ${id}`);
+        async function addScore(id, version = scoreListVersion) {
+            id = String(id);
+            if (version !== scoreListVersion || scores.has(id)) return;
+
             const scoreCard = new ScoreCard(id);
             scores.set(id, scoreCard);
-            await scoreCard.fetchScoreInfo();
-            const scoresEl = document.getElementById('scores');
-            const scoreCardEl = await scoreCard.render();
-
-            const existingScores = Array.from(scoresEl.querySelectorAll('.score-card'));
-            const newScoreValue = getScoreObjectiveValue(scoreCard, showingBestScores ? matchObjective : "submitted_at");
-
-            let insertPosition = null;
-            for (let i = 0; i < existingScores.length; i++) {
-                const existingScoreId = Array.from(scores.entries())
-                    .find(([_, card]) => card.element === existingScores[i])?.[0];
-
-                if (existingScoreId) {
-                    const existingCard = scores.get(existingScoreId);
-                    const existingValue = getScoreObjectiveValue(existingCard, showingBestScores ? matchObjective : "submitted_at");
-
-                    if (newScoreValue > existingValue) {
-                        insertPosition = existingScores[i];
-                        break;
-                    }
-                }
+            try {
+                await scoreCard.fetchScoreInfo();
+                if (version !== scoreListVersion) return;
+                await scoreCard.render();
+            } catch (error) {
+                if (version === scoreListVersion) scores.delete(id);
+                console.error('Failed to load score:', id, error);
+                return;
             }
+            if (version !== scoreListVersion) return;
 
-            if (insertPosition) {
-                scoresEl.insertBefore(scoreCardEl, insertPosition);
-            } else if (existingScores.length > 0) {
-                scoresEl.appendChild(scoreCardEl);
-            } else {
-                scoresEl.appendChild(scoreCardEl);
+            const cardEl = scoreCard.element;
+            cardEl.dataset.scoreId = id;
+            const scoreValue = getScoreOrderValue(scoreCard);
+            const before = Array.from(scoresDiv.children).find(element =>
+                scoreValue > getScoreOrderValue(scores.get(element.dataset.scoreId))
+            );
+
+            scoresDiv.insertBefore(cardEl, before ?? null);
+            if (scoresDiv.children.length > scoreLimit) {
+                const last = scoresDiv.lastElementChild;
+                scores.delete(last.dataset.scoreId);
+                last.remove();
             }
-
-            scoreCardEl.style.animation = 'slideIn 0.45s ease-out both';
-
-            const allScores = scoresEl.querySelectorAll('.score-card');
-            if (allScores.length > scoreLimit) {
-                const oldestScore = allScores[allScores.length - 1];
-                oldestScore.style.animation = 'fadeOut 0.45s ease-out forwards';
-                oldestScore.addEventListener('animationend', () => {
-                    if (oldestScore.parentNode === scoresEl) {
-                        scoresEl.removeChild(oldestScore);
-                    }
-                }, {once: true});
+            if (cardEl.parentNode === scoresDiv) {
+                cardEl.style.animation = 'slideIn 0.45s ease-out both';
             }
         }
 
@@ -2582,7 +2559,7 @@
                     }
 
                     if (data.type === 'new_score' && data.match_ids.includes(matchId) && data.score_id) {
-                        addScore(data.score_id, false);
+                        addScore(data.score_id);
                     }
 
                 } catch (e) {
@@ -2611,9 +2588,9 @@
             await updateChart();
             sort();
             {% if not match.ended %}
-                for (const scoreId of {{ recent_scores | tojson }}) await addScore(scoreId);
+                for (const scoreId of {{ recent_scores | tojson }}) await addScore(scoreId, 0);
             {% else %}
-                for (const scoreId of {{ best_scores | tojson }}) await addScore(scoreId);
+                for (const scoreId of {{ best_scores | tojson }}) await addScore(scoreId, 0);
             {% endif %}
         });
 
@@ -2829,41 +2806,31 @@
 
         }
 
-        async function showRecentPlays() {
-            document.getElementById("recentPlaysEl").style.color = "white";
-            document.getElementById("bestPlaysEl").style.color = "gray";
-            showingBestScores = false;
-            scoresDiv.replaceChildren();
-            scores.clear();
-
-            const response = await fetch (`${buildApiUrl('/api/osu/scores/' + matchId + '/recent')}` + `?limit=${scoreLimit}`, {
-                method: 'GET',
-                headers: {'Content-Type': 'application/json'}
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                for (const score of data) {
-                    for (const score of data) await addScore(score);
-                }
-            }
+        function showRecentPlays() {
+            return showPlays(false);
         }
 
-        async function showBestPlays() {
-            document.getElementById("recentPlaysEl").style.color = "gray";
-            document.getElementById("bestPlaysEl").style.color = "white";
-            showingBestScores = true;
+        function showBestPlays() {
+            return showPlays(true);
+        }
+
+        async function showPlays(best) {
+            const version = ++scoreListVersion;
+            showingBestScores = best;
+            document.getElementById("recentPlaysEl").style.color = best ? "gray" : "white";
+            document.getElementById("bestPlaysEl").style.color = best ? "white" : "gray";
             scoresDiv.replaceChildren();
             scores.clear();
 
-            const response = await fetch(`${buildApiUrl('/api/osu/scores/' + matchId + '/best')}` + `?limit=${scoreLimit}`, {
-                method: 'GET',
-                headers: {'Content-Type': 'application/json'}
-            });
+            const type = best ? 'best' : 'recent';
+            const url = buildApiUrl(`/api/osu/scores/${matchId}/${type}`);
+            const response = await fetch(`${url}?limit=${scoreLimit}`);
+            if (!response.ok || version !== scoreListVersion) return;
 
-            if (response.ok) {
-                const data = await response.json();
-                for (const score of data) await addScore(score);
+            const scoreIds = await response.json();
+            for (const id of scoreIds) {
+                if (version !== scoreListVersion) return;
+                await addScore(id, version);
             }
         }
 
