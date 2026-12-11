@@ -1422,7 +1422,10 @@
             statsText.textContent = 'Stats';
             statsText.style.cssText = 'margin: 0 0 6px 0; font-size: 13px; color: #aaa;';
             panel.appendChild(statsText);
+            panel.appendChild(createStat("Total Score", parseInt(this.total_score).toLocaleString()));
+            panel.appendChild(createStat("Ranked Score", parseInt(this.ranked_score).toLocaleString()));
             panel.appendChild(createStat("Plays", this.playcount.toLocaleString()));
+            panel.appendChild(createStat("Hits", parseInt(this.total_hits).toLocaleString()));
 
             const averageText = document.createElement('h4');
             averageText.textContent = 'Average';
@@ -1431,6 +1434,7 @@
             panel.appendChild(createStat('Score', parseInt(this.averages.score || 0).toLocaleString()));
             panel.appendChild(createStat('Accuracy', (this.averages.accuracy * 100 || 0).toFixed(2) + '%'));
             panel.appendChild(createStat('PP', parseInt(this.averages.pp || 0).toLocaleString()));
+            panel.appendChild(createStat('Hits', parseInt(this.total_hits / this.playcount).toLocaleString()));
         }
 
         renderControlsPanel() {
