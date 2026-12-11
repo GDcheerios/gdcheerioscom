@@ -495,7 +495,41 @@ def get_metrics(match_id):
 
 @osu_api_blueprint.get('/osu/score/<int:id>')
 def get_score(id):
-    return environment.database.fetch_to_dict("SELECT * FROM osu.scores WHERE id = %s", params=(id,))
+    match_id = request.args.get("match_id", None, type=int)
+
+    if match_id:
+        return environment.database.fetch_to_dict(
+            """
+            WITH match as (
+                SELECT * from osu.matches WHERE id = %s
+            ),
+            scores as (
+                SELECT os.*,
+                       (DENSE_RANK() OVER ( ORDER BY os.score DESC)) AS score_placement,
+                       (DENSE_RANK() OVER ( ORDER BY os.pp DESC)) AS pp_placement
+                FROM osu.scores os join match m on os.submitted_at > m.started_at and os.submitted_at <= COALESCE(m.ended_at::timestamp, NOW())
+            )
+            SELECT * FROM scores s WHERE s.id = %s
+            """,
+            params=(match_id, id)
+        )
+    else:
+        return environment.database.fetch_to_dict(
+            """
+            WITH placements as (
+                SELECT id,
+                       (DENSE_RANK() OVER ( ORDER BY score)) AS score_placement,
+                       (DENSE_RANK() OVER ( ORDER BY pp)) AS pp_placement
+                FROM osu.scores
+            )
+            SELECT *,
+                   p.score_placement,
+                   p.pp_placement
+            FROM osu.scores s join placements p on p.id = s.id
+            WHERE s.id = %s
+            """,
+            params=(id,)
+        )
 
 
 @osu_api_blueprint.get('/osu/scores/count/<int:match_id>')

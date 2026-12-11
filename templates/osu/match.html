@@ -1659,6 +1659,11 @@
             const info = document.createElement('div');
             info.classList.add('score-mini-info');
 
+            const rankEl = document.createElement('div');
+            rankEl.classList.add('score-mini-rank');
+            if (matchObjective === 'reconstructed_pp') rankEl.textContent = `#${scoreData.pp_placement}`;
+            else rankEl.textContent = `#${scoreData.score_placement}`;
+
             const title = document.createElement('div');
             title.classList.add('score-mini-title');
             title.textContent = `${scoreData.artist || ''} - ${scoreData.title || ''}`;
@@ -1675,6 +1680,7 @@
             const accSpan = document.createElement('div');
             accSpan.innerHTML = 'Acc: <span>' + (scoreData.accuracy ? (parseFloat(scoreData.accuracy) * 100).toFixed(2) + '%' : '—') + '</span>';
 
+            stats.appendChild(rankEl)
             stats.appendChild(scoreSpan);
             stats.appendChild(ppSpan);
             stats.appendChild(accSpan);
@@ -1755,6 +1761,8 @@
             this.pp = 0;
             this.rank = 'F';
             this.accuracy = 0;
+            this.score_rank = 0;
+            this.pp_rank = 0;
             this.userId = null;
             this.submitted_at = null;
             this.viewingPlayers = false;
@@ -1768,6 +1776,8 @@
             this.pp = score_data.pp;
             this.rank = score_data.rank;
             this.accuracy = score_data.accuracy;
+            this.score_rank = score_data.score_placement;
+            this.pp_rank = score_data.pp_placement;
             this.cover = score_data.cover;
             this.userId = score_data.user_id;
             this.submitted_at = score_data.submitted_at;
@@ -1843,6 +1853,9 @@
             this.element.querySelector('.score-submitted-time').dataset.submittedAt = this.submitted_at || '';
 
             const objectiveContainer = this.element.querySelector('#objective');
+            const placementEl = document.createElement('span');
+            placementEl.innerText =  `#${matchObjective === "reconstructed_pp" ? this.pp_rank : this.score_rank}`;
+            objectiveContainer.append(placementEl);
             objectiveContainer.append(this.getRankText(this.rank));
 
             const accSpan = document.createElement('span');
@@ -2543,7 +2556,7 @@
     }
 
     async function getScore(id) {
-        const url = `${buildApiUrl('/api/osu/score')}/${id}`;
+        const url = `${buildApiUrl('/api/osu/score')}/${id}?match_id=${matchId}`;
         const response = await fetch(url);
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
