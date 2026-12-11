@@ -951,7 +951,7 @@
                                         <input id="chart-end-date" type="date" onchange="updateChart()">
                                     </div>
                                     <button type="button" onclick="document.getElementById('chart-start-date').value = ''; document.getElementById('chart-end-date').value = ''; updateChart()">Clear dates</button>
-                                    <button type="button" onclick="updateChart()">Refresh</button>
+                                    <button type="button" onclick="updateChart(undefined, undefined, true)">Refresh</button>
                                 {% endif %}
                             </div>
                         </div>
