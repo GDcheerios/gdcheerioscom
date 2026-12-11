@@ -54,8 +54,24 @@ def search_results():
 
 
 @main_blueprint.route("/supporter")
-def supporter(): return render_template("supporter.html", logged_in=request.cookies.get("session") is not None,
-                                        weekly_cost=environment.weekly_cost)
+def supporter(): return render_template(
+    "supporter.html",
+    logged_in=request.cookies.get("session") is not None,
+    weekly_cost=environment.weekly_cost,
+    recent_supporters=database.fetch_all_to_dict(
+        """
+        WITH supports AS (
+            SELECT * FROM account.supports WHERE user_id IS NOT NULL AND purchased IS TRUE AND supported_on > now() - interval '1 week' ORDER BY supported_on DESC LIMIT 20
+        )
+        SELECT
+            u.username,
+            s.weeks,
+            s.supported_on
+        FROM account.users u join supports s on u.id = s.user_id
+        ORDER BY s.supported_on DESC
+        """
+    )
+)
 
 
 @main_blueprint.route("/supporter/claim/<id>")
