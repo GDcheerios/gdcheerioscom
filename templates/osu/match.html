@@ -2154,10 +2154,12 @@
     }
 
     function chartMetricValues(labels, values, view, mode) {
+        const firstDate = labels.find(date => values.has(date));
         return labels.map(date => {
             const current = values.get(date);
             if (current === undefined) return null;
             if (mode === 'cumulative') return current;
+            if (date === firstDate) return view === 'placement' ? 0 : current;
             const previousDate = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
             const previous = values.get(previousDate);
             if (previous === undefined) return null;
@@ -2287,8 +2289,10 @@
 
         document.getElementById('chart-mode').value = mode;
         document.getElementById('chart-mode-help').textContent = daily
-            ? 'Day-over-day change. Dotted segments indicate missing daily snapshots.' +
-            (view === 'placement' ? ' Positive = ranks gained.' : '')
+            ? (view === 'placement'
+                ? 'Starts at zero, then shows day-over-day rank change. Positive = ranks gained.'
+                : 'First recorded value, then day-over-day change.') +
+                ' Dotted segments indicate missing daily snapshots.'
             : 'Recorded totals' + (view === 'placement' ? ' (1st place at top).' : ' per day.');
 
         const request = ++chartRequest;
@@ -2502,7 +2506,7 @@
             chart.setAttribute('aria-label', `Player ${title} over time`);
             const hasValues = datasets.some(ds => ds.data.some(v => v !== null));
             status.textContent = hasValues ? `Showing ${datasets.length} of ${totalPlayers} players by placement.` : daily && rawLabels.length
-                ? 'Daily gains need snapshots on two consecutive days.'
+                ? 'No first snapshots or consecutive-day changes in this date range.'
                 : startDate || endDate
                     ? 'No metrics recorded in this date range.'
                     : 'No metrics recorded for this match yet.';
