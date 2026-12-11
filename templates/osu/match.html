@@ -2854,5 +2854,22 @@
             }
         }
     </script>
+    <script>
+        function scheduleMidnightRefresh() {
+            const now = new Date();
+            const midnight = new Date(
+                now.getFullYear(),
+                now.getMonth(),
+                now.getDate() + 1,
+                0, 0, 0, 0
+            );
+
+            const msUntilMidnight = midnight.getTime() - now.getTime();
+
+            setTimeout(() => {
+                window.location.reload();
+            }, msUntilMidnight);
+        }
+    </script>
     </body>
 </html>
