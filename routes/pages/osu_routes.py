@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, request
 
 import environment
-from api.osu_api import get_matches, fetch_osu_data, get_recent_scores, get_best_scores
+from api.osu_api import get_matches, fetch_osu_data, get_recent_scores, get_best_scores, get_score_count
 from objects.Account import Account
 
 osu_blueprint = Blueprint('osu_blueprint', __name__)
@@ -27,6 +27,7 @@ def osu_match(id):
         "SELECT user_id FROM osu.match_users WHERE match_id = %s AND placement <= 100 ORDER BY placement LIMIT 100", params=(id,))]
     recent_scores = get_recent_scores(id, limit=6)
     best_scores = get_best_scores(id, limit=10)
+    score_count = get_score_count(id)
     team_ids = [team[0] for team in environment.database.fetch_all(
         """
         SELECT id FROM osu.teams WHERE match_id = %s
@@ -84,6 +85,7 @@ def osu_match(id):
         is_creator=is_creator,
         is_admin=is_admin,
         match_id=id,
+        score_count=score_count,
         id=request_id,
         in_match=in_match,
         websocket_url=environment.frontend_websocket_url,

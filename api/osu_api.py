@@ -525,6 +525,19 @@ def get_matches():
     }
 
 
+def get_score_count(match_id: int) -> int:
+    return environment.database.fetch_one(
+        """
+        SELECT COUNT(*)
+        FROM osu.scores AS s
+                 JOIN osu.matches AS m ON m.id = %s
+        WHERE s.submitted_at > m.started_at
+          AND s.submitted_at <= COALESCE(m.ended_at::timestamp, NOW())
+        """,
+        params=(match_id,),
+    )[0]
+
+
 def get_recent_scores(match_id: int, limit: int = 5):
     return environment.database.fetch_all(
         """

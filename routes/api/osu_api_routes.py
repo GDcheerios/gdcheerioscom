@@ -498,6 +498,11 @@ def get_score(id):
     return environment.database.fetch_to_dict("SELECT * FROM osu.scores WHERE id = %s", params=(id,))
 
 
+@osu_api_blueprint.get('/osu/scores/count/<int:match_id>')
+def get_score_count(match_id):
+    return str(osu_api.get_score_count(match_id))
+
+
 @osu_api_blueprint.get('/osu/scores/<int:match_id>/recent')
 def get_recent_scores(match_id: int):
     limit = request.args.get("limit", type=int, default=5)
