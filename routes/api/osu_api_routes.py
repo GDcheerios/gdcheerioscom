@@ -379,13 +379,25 @@ def end_match(id):
                      RANK() OVER (ORDER BY ss_gained DESC) AS ss_rank
                  FROM deltas
              ),
+             daily_snapshots AS (
+                 SELECT
+                     mm.user_id,
+                     mm.date,
+                     LAG(mm.date, 1, m.started_at::date - 1) OVER snapshots AS previous_date,
+                     mm.objective - LAG(mm.objective, 1, 0) OVER snapshots AS objective_gained,
+                     mm.plays - LAG(mm.plays, 1, 0) OVER snapshots AS plays_gained
+                 FROM osu.match_metrics mm
+                 JOIN osu.matches m ON m.id = mm.match_id
+                 WHERE mm.match_id = %s
+                 WINDOW snapshots AS (PARTITION BY mm.user_id ORDER BY mm.date)
+             ),
              daily_peaks AS (
                  SELECT
                      user_id,
-                     MAX(objective) AS max_daily_objective,
-                     MAX(plays) AS max_daily_plays
-                 FROM osu.match_metrics
-                 WHERE match_id = %s
+                     MAX(objective_gained) AS max_daily_objective,
+                     MAX(plays_gained) AS max_daily_plays
+                 FROM daily_snapshots
+                 WHERE date = previous_date + 1
                  GROUP BY user_id
              ),
              ranked_daily AS (
@@ -393,8 +405,8 @@ def end_match(id):
                      user_id,
                      max_daily_objective,
                      max_daily_plays,
-                     RANK() OVER (ORDER BY max_daily_objective DESC) AS daily_obj_rank,
-                     RANK() OVER (ORDER BY max_daily_plays DESC) AS daily_plays_rank
+                     RANK() OVER (ORDER BY max_daily_objective DESC NULLS LAST) AS daily_obj_rank,
+                     RANK() OVER (ORDER BY max_daily_plays DESC NULLS LAST) AS daily_plays_rank
                  FROM daily_peaks
              ),
              score_peaks AS (
