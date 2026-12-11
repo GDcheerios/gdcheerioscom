@@ -1730,9 +1730,16 @@
             }
             const gradient = 'linear-gradient(to right, rgba(25, 25, 25, 1) 0%, rgba(25, 25, 25, 1) 25%, rgba(25, 25, 25, 0.75) 50%, rgba(25, 25, 25, 0.5) 75%, rgba(30, 30, 30, 0.5) 100%)';
             const hasBackground = this.background_url && this.background_url !== 'undefined';
-            this.element.style.background = hasBackground
-                ? `${gradient}, url('${this.background_url}')`
-                : gradient;
+            const teamColor = this.team?.color ?? teams.get(this.team?.id)?.color;
+            const backgroundLayers = [gradient];
+            if (/^#[\da-f]{6}$/i.test(teamColor ?? '')) {
+                const tint = `color-mix(in srgb, ${teamColor} 14%, transparent)`;
+                backgroundLayers.unshift(`linear-gradient(${tint}, ${tint})`);
+            }
+            if (hasBackground) {
+                backgroundLayers.push(`url('${this.background_url}')`);
+            }
+            this.element.style.background = backgroundLayers.join(', ');
             this.element.style.backgroundSize = 'cover';
             this.element.style.backgroundPosition = 'center';
             this.element.appendChild(this.objectiveEl);
