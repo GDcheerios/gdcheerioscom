@@ -5,14 +5,14 @@ stripe==15.6.1
 gunicorn==26.2.0
 prometheus-client==0.26.0
 
-opentelemetry-api
-opentelemetry-sdk
-opentelemetry-exporter-otlp
-opentelemetry-distro
-opentelemetry-instrumentation
-opentelemetry-instrumentation-wsgi
-opentelemetry-instrumentation-dbapi
-opentelemetry-instrumentation-flask
+opentelemetry-api==1.38.0
+opentelemetry-sdk==1.38.0
+opentelemetry-exporter-otlp==1.38.0
+opentelemetry-distro==0.59b0
+opentelemetry-instrumentation==0.59b0
+opentelemetry-instrumentation-wsgi==0.59b0
+opentelemetry-instrumentation-dbapi==0.59b0
+opentelemetry-instrumentation-flask==0.59b0
 
 GPSystem @ git+https://github.com/GDcheerios/GPSystem.git
 PSQLConnection @ git+https://github.com/GDcheerios/PSQLConnection.git
