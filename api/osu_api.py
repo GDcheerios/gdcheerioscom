@@ -533,6 +533,9 @@ def get_score_count(match_id: int) -> int:
                  JOIN osu.matches AS m ON m.id = %s
         WHERE s.submitted_at > m.started_at
           AND s.submitted_at <= COALESCE(m.ended_at::timestamp, NOW())
+          AND s.user_id IN (SELECT mu.user_id
+                            FROM osu.match_users mu
+                            WHERE mu.match_id = m.id)
         """,
         params=(match_id,),
     )[0]

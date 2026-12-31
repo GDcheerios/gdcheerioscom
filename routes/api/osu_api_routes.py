@@ -500,16 +500,21 @@ def get_score(id):
     if match_id:
         return environment.database.fetch_to_dict(
             """
-            WITH match as (
-                SELECT * from osu.matches WHERE id = %s
-            ),
-            scores as (
-                SELECT os.*,
-                       (DENSE_RANK() OVER ( ORDER BY os.score DESC)) AS score_placement,
-                       (DENSE_RANK() OVER ( ORDER BY os.pp DESC)) AS pp_placement
-                FROM osu.scores os join match m on os.submitted_at > m.started_at and os.submitted_at <= COALESCE(m.ended_at::timestamp, NOW())
-            )
-            SELECT * FROM scores s WHERE s.id = %s
+            WITH match AS (SELECT *
+                           FROM osu.matches
+                           WHERE id = %s),
+                 scores AS (SELECT os.*,
+                                   DENSE_RANK() OVER (ORDER BY os.score DESC) AS score_placement,
+                                   DENSE_RANK() OVER (ORDER BY os.pp DESC)    AS pp_placement
+                            FROM osu.scores os
+                                     JOIN match m ON os.submitted_at > m.started_at
+                                AND os.submitted_at <= COALESCE(m.ended_at::timestamp, NOW())
+                            WHERE os.user_id IN (SELECT mu.user_id
+                                                 FROM osu.match_users mu
+                                                 WHERE mu.match_id = m.id))
+            SELECT *
+            FROM scores s
+            WHERE s.id = %s
             """,
             params=(match_id, id)
         )
