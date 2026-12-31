@@ -463,7 +463,17 @@ class Account:
     def get_osu_data(self):
         link = self.get_link("osu")
         if link:
-            data = database.fetch_to_dict("SELECT * FROM osu.users WHERE id = %s;", params=(link["provider_subject"],))
+            data = database.fetch_to_dict(
+                """
+                SELECT u.*,
+                       (SELECT COUNT(*) + 1
+                        FROM osu.users other
+                        WHERE COALESCE(other.participation, 0) > COALESCE(u.participation, 0)) AS farm_rank
+                FROM osu.users u
+                WHERE u.id = %s
+                """,
+                params=(link["provider_subject"],)
+            )
             if data:
                 return data
 

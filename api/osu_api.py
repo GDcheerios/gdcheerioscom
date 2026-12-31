@@ -676,6 +676,42 @@ def get_average_metric_by_score(match_id: int, user_id: int, metric: str = "accu
 # </editor-fold>
 
 
+def get_match_participation_points(player_count: int) -> dict:
+    player_bonus = 0
+    if player_count <= 50:
+        player_bonus = 1
+    elif player_count <= 100:
+        player_bonus = 2
+    elif player_count <= 250:
+        player_bonus = 4
+    elif player_count <= 500:
+        player_bonus = 7
+    elif player_count <= 1000:
+        player_bonus = 10
+    else:
+        player_bonus = 20
+
+    point_rewards = {
+        "participation": 1,
+        "90%": 2 * player_bonus,
+        "80%": 3 * player_bonus,
+        "70%": 4 * player_bonus,
+        "60%": 5 * player_bonus,
+        "50%": 10 * player_bonus,
+        "40%": 15 * player_bonus,
+        "30%": 20 * player_bonus,
+        "20%": 25 * player_bonus,
+        "10%": 30 * player_bonus,
+        "top10": 100 * player_bonus,
+        "top5": 150 * player_bonus,
+        "top3": 200 * player_bonus,
+        "top2": 300 * player_bonus,
+        "top1": 500 * player_bonus,
+    }
+
+    return point_rewards
+
+
 def get_total_matches_count(options):
     count = environment.database.fetch_one("SELECT COUNT(*) FROM osu.matches")[0]
     logger.info("Total matches count: %s", count)

@@ -455,6 +455,57 @@
                 transform: translateY(30px) scaleY(1);
             }
 
+            #participation summary {
+                cursor: pointer;
+                padding: 10px 14px;
+                border-radius: 12px;
+                background: linear-gradient(110deg, #6496dc40, #a78bfa18);
+                color: #eef5ff;
+                font-size: 1.1rem;
+                font-weight: 700;
+            }
+
+            #participation summary::marker {
+                color: #94caff;
+            }
+
+            #participation table {
+                width: 100%;
+                margin-top: 8px;
+                border-collapse: collapse;
+                text-align: left;
+                color: #edf4ff;
+            }
+
+            #participation :is(th, td) {
+                padding: 6px 14px;
+            }
+
+            #participation thead {
+                color: #abc5ed;
+                font-size: .78rem;
+                letter-spacing: .08em;
+                text-transform: uppercase;
+            }
+
+            #participation tr > :last-child {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+
+            #participation td {
+                color: #91d6ff;
+                font-weight: 700;
+            }
+
+            #participation tbody tr:nth-child(odd) {
+                background: #6496dc14;
+            }
+
+            #participation tbody tr:hover, #participation summary:hover {
+                background: #6496dc38;
+            }
+
             .match-dashboard {
                 box-sizing: border-box;
                 width: min(1200px, calc(100% - 32px));
@@ -936,59 +987,82 @@
         {% endif %}
     </div>
     <div class="match-dashboard">
-        <div class="osu-box match-player-panel">
-            <h3 style="text-align: center; margin: 1px;">{{ match.player_count }} Players</h3>
-            <div style="display: flex; flex-direction: row; justify-content: start; align-items: start;">
-                <button id="clear-button" onclick="clearSearch()"
-                        style="width: 20%; padding: 8px; font-size: 16px; border: 2px solid rgba(220, 100, 100, 0.8); border-radius: 12px; margin: 10px auto;">
-                    Clear
-                </button>
-                <label for="search-input"></label><input type="text" id="search-input" placeholder="Search players..."
-                                                         style="width: 40%; padding: 10px; font-size: 16px; border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; margin: 10px auto;">
-                <button id="search-button" onclick="searchButton()"
-                        style="width: 20%; padding: 8px; font-size: 16px; border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; margin: 10px auto;">
-                    Search
-                </button>
-            </div>
-            <div class="players-list-frame">
-                <div id="players-list" style="height: 100%;"></div>
-            </div>
-            <div id="you-container">
-                <div style="width: 100%; height: 2px; background: linear-gradient(to right, transparent 0%, rgba(100, 150, 220, 0.8) 50%, transparent 100%); margin: 10px 0;"></div>
-                <div id="your-card"></div>
-                {% if not match['ended'] %}
-                    <div id="controls" style="display: flex;">
-                        {% if id %}
-                            {% if not in_match and current_osu_id and match["open"] %}
-                                <button id="join-button"
-                                        onclick="joinButton()"
-                                        style="padding: 10px 20px; font-size: 16px; font-weight: bold; color: #fff; background: linear-gradient(135deg, rgba(15, 30, 70, 0.85), rgba(25, 45, 90, 0.65)); border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; cursor: pointer; margin: 10px auto;">
-                                    Join Match
+        <div class="match-side-panel">
+            <div class="osu-box match-player-panel">
+                <h3 style="text-align: center; margin: 1px;">{{ match.player_count }} Players</h3>
+                <div style="display: flex; flex-direction: row; justify-content: start; align-items: start;">
+                    <button id="clear-button" onclick="clearSearch()"
+                            style="width: 20%; padding: 8px; font-size: 16px; border: 2px solid rgba(220, 100, 100, 0.8); border-radius: 12px; margin: 10px auto;">
+                        Clear
+                    </button>
+                    <label for="search-input"></label><input type="text" id="search-input" placeholder="Search players..."
+                                                             style="width: 40%; padding: 10px; font-size: 16px; border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; margin: 10px auto;">
+                    <button id="search-button" onclick="searchButton()"
+                            style="width: 20%; padding: 8px; font-size: 16px; border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; margin: 10px auto;">
+                        Search
+                    </button>
+                </div>
+                <div class="players-list-frame">
+                    <div id="players-list" style="height: 100%;"></div>
+                </div>
+                <div id="you-container">
+                    <div style="width: 100%; height: 2px; background: linear-gradient(to right, transparent 0%, rgba(100, 150, 220, 0.8) 50%, transparent 100%); margin: 10px 0;"></div>
+                    <div id="your-card"></div>
+                    {% if not match['ended'] %}
+                        <div id="controls" style="display: flex;">
+                            {% if id %}
+                                {% if not in_match and current_osu_id and match["open"] %}
+                                    <button id="join-button"
+                                            onclick="joinButton()"
+                                            style="padding: 10px 20px; font-size: 16px; font-weight: bold; color: #fff; background: linear-gradient(135deg, rgba(15, 30, 70, 0.85), rgba(25, 45, 90, 0.65)); border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; cursor: pointer; margin: 10px auto;">
+                                        Join Match
+                                    </button>
+                                {% endif %}
+                                {% if is_admin or is_creator %}
+                                    <button id="add-user-button"
+                                            onclick="addUserButton()"
+                                            style="padding: 10px 20px; font-size: 16px; font-weight: bold; color: #fff; background: linear-gradient(135deg, rgba(15, 30, 70, 0.85), rgba(25, 45, 90, 0.65)); border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; cursor: pointer; margin: 10px auto;">
+                                        Add User
+                                    </button>
+                                    <button id="end-button"
+                                            onclick="endButton()"
+                                            style="padding: 10px 20px; font-size: 16px; font-weight: bold; color: #fff; background: linear-gradient(135deg, rgb(81 0 0), rgb(81 0 0)); border: 2px solid rgb(255 0 0); border-radius: 12px; cursor: pointer; margin: 10px auto;">
+                                        End Match
+                                    </button>
+                                {% endif %}
+                            {% endif %}
+                            {% if not id or not current_osu_id %}
+                                <button id="link-button"
+                                        onclick="linkButton()"
+                                        style="adding: 10px 20px; font-size: 16px; font-weight: bold; color: #fff; background: linear-gradient(135deg, rgba(15, 30, 70, 0.85), rgba(25, 45, 90, 0.65)); border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; cursor: pointer; margin: 10px auto;">
+                                    link user
                                 </button>
                             {% endif %}
-                            {% if is_admin or is_creator %}
-                                <button id="add-user-button"
-                                        onclick="addUserButton()"
-                                        style="padding: 10px 20px; font-size: 16px; font-weight: bold; color: #fff; background: linear-gradient(135deg, rgba(15, 30, 70, 0.85), rgba(25, 45, 90, 0.65)); border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; cursor: pointer; margin: 10px auto;">
-                                    Add User
-                                </button>
-                                <button id="end-button"
-                                        onclick="endButton()"
-                                        style="padding: 10px 20px; font-size: 16px; font-weight: bold; color: #fff; background: linear-gradient(135deg, rgb(81 0 0), rgb(81 0 0)); border: 2px solid rgb(255 0 0); border-radius: 12px; cursor: pointer; margin: 10px auto;">
-                                    End Match
-                                </button>
-                            {% endif %}
-                        {% endif %}
-                        {% if not id or not current_osu_id %}
-                            <button id="link-button"
-                                    onclick="linkButton()"
-                                    style="adding: 10px 20px; font-size: 16px; font-weight: bold; color: #fff; background: linear-gradient(135deg, rgba(15, 30, 70, 0.85), rgba(25, 45, 90, 0.65)); border: 2px solid rgba(100, 150, 220, 0.8); border-radius: 12px; cursor: pointer; margin: 10px auto;">
-                                link user
-                            </button>
-                        {% endif %}
-                    </div>
-                {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
             </div>
+            {% if match.pinned %}
+                <details class="osu-box" id="participation">
+                    <summary id="participation-title">Participation Points</summary>
+                    <table aria-labelledby="participation-title">
+                        <thead>
+                            <tr>
+                                <th scope="col">Reward</th>
+                                <th scope="col">Points</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reward, value in points.items() %}
+                                <tr>
+                                    <th scope="row">{{ reward | replace('top', 'Top ') | capitalize }}</th>
+                                    <td>{{ value }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </details>
+            {% endif %}
         </div>
         <div class="match-side-panel">
             <div class="osu-box">

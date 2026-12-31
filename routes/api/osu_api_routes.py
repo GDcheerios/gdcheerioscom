@@ -331,7 +331,41 @@ def end_match(id):
                    environment.database.fetch_all("SELECT user_id FROM osu.match_users WHERE match_id = %s",
                                                   params=(id,))]
     logger.info("ending match id=%s users=%s", id, match_users)
-    environment.database.execute("UPDATE osu.matches SET ended = true, ended_at = NOW() WHERE id = %s", params=(id,))
+    points = osu_api.get_match_participation_points(len(match_users))
+    if match.get("pinned"):
+        environment.database.execute(
+            """
+            WITH closed AS (
+                UPDATE osu.matches
+                SET ended = true, ended_at = NOW()
+                WHERE id = %s AND ended IS NOT TRUE
+                RETURNING id, pinned
+            ),
+            participants AS (
+                SELECT mu.user_id, mu.placement, COUNT(*) OVER () AS player_count
+                FROM osu.match_users mu
+                JOIN closed c ON c.id = mu.match_id
+                WHERE c.pinned
+            ),
+            awards AS (
+                SELECT p.user_id, MAX(r.value::int) AS points
+                FROM participants p
+                CROSS JOIN jsonb_each_text(%s::jsonb) AS r
+                WHERE CASE
+                    WHEN r.key = 'participation' THEN true
+                    WHEN p.placement IS NULL OR p.placement < 1 THEN false
+                    WHEN left(r.key, 3) = 'top' THEN p.placement <= substr(r.key, 4)::int
+                    ELSE p.placement * 100 <= p.player_count * left(r.key, -1)::int
+                END
+                GROUP BY p.user_id
+            )
+            UPDATE osu.users u
+            SET participation = COALESCE(u.participation, 0) + a.points
+            FROM awards a
+            WHERE u.id = a.user_id
+            """,
+            params=(id, json.dumps(points))
+        )
     for user in match_users:
         user = osu_api.fetch_osu_data(user, skip_api=True)
         environment.database.execute(

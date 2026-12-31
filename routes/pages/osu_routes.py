@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, request
 
 import environment
-from api.osu_api import get_matches, fetch_osu_data, get_recent_scores, get_best_scores, get_score_count
+from api.osu_api import get_matches, fetch_osu_data, get_recent_scores, get_best_scores, get_score_count, get_match_participation_points
 from objects.Account import Account
 
 osu_blueprint = Blueprint('osu_blueprint', __name__)
@@ -93,5 +93,28 @@ def osu_match(id):
         recent_scores=recent_scores,
         best_scores=best_scores,
         team_ids=team_ids,
-        titles=titles
+        titles=titles,
+        points=get_match_participation_points(match.get("player_count", 0))
     )
+
+
+@osu_blueprint.route("/leaderboard")
+def participation_leaderboard():
+    request_id = Account.id_from_session(request.cookies.get('session'))
+    players = environment.database.fetch_all_to_dict('''
+        SELECT u.id, u.username, u.avatar, u.participation,
+               COALESCE(pm.match_count, 0) AS pinned_matches,
+               RANK() OVER (ORDER BY u.participation DESC) AS position
+        FROM osu.users u
+        LEFT JOIN (
+            SELECT mu.user_id, COUNT(DISTINCT mu.match_id) AS match_count
+            FROM osu.match_users mu
+            JOIN osu.matches m ON m.id = mu.match_id
+            WHERE m.pinned IS TRUE
+            GROUP BY mu.user_id
+        ) pm ON pm.user_id = u.id
+        WHERE u.participation > 0
+        ORDER BY u.participation DESC, u.username, u.id
+    ''')
+    return render_template("osu/leaderboard.html", players=players,
+                           account=Account(request_id) if request_id else None)

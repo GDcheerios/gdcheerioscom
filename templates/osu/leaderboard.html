@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Participation leaderboard | osu!</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/osu-style.css">
+    <style>
+        body.osu-index { min-height: 100vh; min-height: 100dvh; }
+        .standings { width: min(94%, 52rem); margin: 2rem auto; color: white; }
+        .standings .entry {
+            display: grid;
+            grid-template-columns: 4rem minmax(0, 1fr) 9rem 8rem;
+            align-items: center;
+            gap: .5rem;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .entry .placement { text-align: left; font-weight: bold; }
+        .entry a { display: flex; align-items: center; color: white; text-align: left; min-width: 0; }
+        .entry .username { overflow-wrap: anywhere; }
+        .entry small { display: block; color: #bed6fa; }
+        .entry strong { font-size: 1.25rem; }
+        .entry.rank-1 { border-color: #ffd75a; box-shadow: 0 0 16px #ffcf406b; }
+        .entry.rank-2 { border-color: #d2e1f0; box-shadow: 0 0 13px #bed7f052; }
+        .entry.rank-3 { border-color: #e0975b; box-shadow: 0 0 12px #e0975b4d; }
+        @media (max-width: 640px) {
+            .standings .entry { grid-template-columns: auto 1fr auto; }
+            .entry .placement { grid-row: span 2; margin: 0; }
+            .entry .count { grid-area: 2 / 2; text-align: left; margin-left: 8px; }
+            .entry small { display: inline; }
+            .entry .points { grid-area: 1 / 3 / 3; }
+            .entry strong { display: block; }
+        }
+    </style>
+</head>
+<body class="osu-index">
+{% include 'navbar.html' %}
+<main class="standings">
+    <a href="{{ url_for('.osu') }}">Back to matches</a>
+    <h1>Participation leaderboard</h1>
+    <ol class="matches" style="list-style: none">
+        {% for player in players %}
+        <li class="osu-box entry rank-{{ player.position }}">
+            <span class="placement">#{{ player.position }}</span>
+            <a href="https://osu.ppy.sh/users/{{ player.id }}">
+                {% if player.avatar %}<img class="avatar" src="{{ player.avatar }}" loading="lazy" alt="">{% endif %}
+                <span class="username">{{ player.username or player.id }}</span>
+            </a>
+            <span class="count">{{ player.pinned_matches }} <small>matches</small></span>
+            <span class="points"><strong>{{ "{:,}".format(player.participation) }}</strong> <small>points</small></span>
+        </li>
+        {% else %}
+        <li class="osu-box">No participation points have been earned yet.</li>
+        {% endfor %}
+    </ol>
+</main>
+</body>
+</html>
