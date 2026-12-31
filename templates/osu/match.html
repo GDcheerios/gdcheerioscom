@@ -2193,9 +2193,29 @@
                 totals.set(key, {team, data: Array(labels.length).fill(null)});
             }
             const {data} = totals.get(key);
-            chartMetricValues(labels, values, view, mode).forEach((value, index) => {
+            const series = chartMetricValues(labels, values, view, view === 'placement' ? 'cumulative' : mode);
+            series.forEach((value, index) => {
                 if (value !== null) data[index] = (data[index] ?? 0) + value;
             });
+        }
+        if (view === 'placement') {
+            // Rank cumulative team scores before calculating daily rank changes.
+            const entries = Array.from(totals.values());
+            for (const entry of entries) entry.ranks = new Map();
+            labels.forEach((date, index) => {
+                const ranked = entries.filter(entry => entry.data[index] !== null)
+                    .sort((a, b) => b.data[index] - a.data[index]);
+                let rank = 1;
+                ranked.forEach((entry, position) => {
+                    if (position && entry.data[index] !== ranked[position - 1].data[index]) {
+                        rank = position + 1;
+                    }
+                    entry.ranks.set(date, rank);
+                });
+            });
+            for (const entry of entries) {
+                entry.data = chartMetricValues(labels, entry.ranks, view, mode);
+            }
         }
         return Array.from(totals);
     }
@@ -2338,10 +2358,15 @@
                 ' Dotted segments indicate missing daily snapshots.'
             : 'Recorded totals' + (view === 'placement' ? ' (1st place at top).' : ' per day.');
 
-        if (teamView) {
+        const teamPlacement = teamView && view === 'placement';
+        if (teamPlacement) {
+            document.getElementById('chart-mode-help').textContent = daily
+                ? 'Daily change in team rank. Positive values mean places gained.'
+                : 'Teams ranked by combined objective totals each day. Tied teams share a rank.';
+        } else if (teamView) {
             document.getElementById('chart-mode-help').textContent =
                 'Sums available values from all current team members each day.' +
-                (placementTotals ? ' Lower placement sums are better.' : daily ? ' Changes are calculated per player before summing.' : '');
+                (daily ? ' Changes are calculated per player before summing.' : '');
         }
 
         const request = ++chartRequest;
@@ -2373,10 +2398,11 @@
             const byPlayer = new Map();
             const dates = new Set();
 
+            const metric = teamPlacement ? 'objective' : view;
             for (const row of cachedMetricRows) {
-                if (row.date == null || row[view] == null || row.user_id == null) continue;
+                if (row.date == null || row[metric] == null || row.user_id == null) continue;
                 const timestamp = Date.parse(row.date);
-                const value = Number(row[view]);
+                const value = Number(row[metric]);
                 if (!Number.isFinite(timestamp) || !Number.isFinite(value)) continue;
                 const date = new Date(timestamp).toISOString().slice(0, 10);
                 const id = Number(row.user_id);
@@ -2493,7 +2519,7 @@
                             label: context => {
                                 const value = context.parsed.y;
                                 if (value == null) return null;
-                                const formatted = placementTotals && !teamView
+                                const formatted = placementTotals
                                     ? `#${value}`
                                     : (daily && value > 0 ? '+' : '') +
                                     value.toLocaleString(undefined, {maximumFractionDigits: 2}) +
@@ -2525,14 +2551,14 @@
                         beginAtZero: daily,
                         title: {
                             display: true,
-                            text: (teamView ? 'TEAM SUM - ' : '') + title.toUpperCase(),
+                            text: (teamPlacement ? 'TEAM ' : teamView ? 'TEAM SUM - ' : '') + title.toUpperCase(),
                             color: '#9ba9bf',
                             font: {size: 11, weight: 'bold'}
                         },
                         ticks: {
                             color: '#9ba9bf',
                             precision: view === 'objective' && matchObjective === 'accuracy' ? 2 : 0,
-                            callback: value => placementTotals && !teamView ? `#${value}` : formatNumber(value)
+                            callback: value => placementTotals ? `#${value}` : formatNumber(value)
                         },
                         grid: {
                             color: ctx => (daily && ctx.tick.value === 0)
@@ -2558,7 +2584,7 @@
             }
 
             renderChartPlayerPicker();
-            chart.setAttribute('aria-label', `${teamView ? 'Team sum of' : 'Player'} ${title} over time`);
+            chart.setAttribute('aria-label', `${teamPlacement ? 'Team' : teamView ? 'Team sum of' : 'Player'} ${title} over time`);
             const hasValues = datasets.some(ds => ds.data.some(v => v !== null));
             status.textContent = hasValues
                 ? (teamView ? `Showing ${datasets.length} teams.` : `Showing ${datasets.length} of ${totalPlayers} players by placement.`)
