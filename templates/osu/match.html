@@ -1035,6 +1035,15 @@
                                 </button>
                             </div>
                             <div class="chart-mode-control">
+                                <label for="chart-group">Group by</label>
+                                <select id="chart-group" onchange="updateChart()">
+                                    <option value="players">Players</option>
+                                    {% if team_ids %}
+                                    <option value="teams">Teams</option>
+                                    {% endif %}
+                                </select>
+                            </div>
+                            <div class="chart-mode-control">
                                 <label for="chart-mode">Mode</label>
                                 <select id="chart-mode" onchange="updateChart(undefined, this.value)">
                                     <option value="cumulative">Cumulative</option>
@@ -2174,6 +2183,23 @@
         });
     }
 
+    function teamChartEntries(byPlayer, labels, view, mode) {
+        const totals = new Map();
+        for (const [id, values] of byPlayer) {
+            const team = players.get(id)?.team;
+            if (team?.id == null) continue;
+            const key = `team-${team.id}`;
+            if (!totals.has(key)) {
+                totals.set(key, {team, data: Array(labels.length).fill(null)});
+            }
+            const {data} = totals.get(key);
+            chartMetricValues(labels, values, view, mode).forEach((value, index) => {
+                if (value !== null) data[index] = (data[index] ?? 0) + value;
+            });
+        }
+        return Array.from(totals);
+    }
+
     let cachedMetricRows = null;
     let hoveredDatasetIndex = null;
 
@@ -2290,6 +2316,16 @@
         const limitInput = document.getElementById('chart-limit');
         const entryLimit = Math.max(5, Math.min(100, Math.round(Number.isNaN(limitInput.valueAsNumber) ? 20 : limitInput.valueAsNumber)));
         limitInput.value = entryLimit;
+        const teamView = document.getElementById('chart-group').value === 'teams';
+        limitInput.disabled = teamView;
+        const group = teamView ? 'teams' : 'players';
+        const search = document.getElementById('chart-player-search');
+        if (search.dataset.group !== group) search.value = '';
+        search.dataset.group = group;
+        search.placeholder = teamView ? 'Team name or acronym' : 'Name or user ID';
+        search.labels[0].textContent = `Search ${group}`;
+        search.closest('.chart-player-picker').setAttribute('aria-label', `Chart ${group}`);
+        document.getElementById('chart-player-empty').textContent = `No matching ${group}.`;
 
         const daily = mode === 'daily';
         const placementTotals = view === 'placement' && !daily;
@@ -2301,6 +2337,12 @@
                 : 'First recorded value, then day-over-day change.') +
                 ' Dotted segments indicate missing daily snapshots.'
             : 'Recorded totals' + (view === 'placement' ? ' (1st place at top).' : ' per day.');
+
+        if (teamView) {
+            document.getElementById('chart-mode-help').textContent =
+                'Sums available values from all current team members each day.' +
+                (placementTotals ? ' Lower placement sums are better.' : daily ? ' Changes are calculated per player before summing.' : '');
+        }
 
         const request = ++chartRequest;
         const status = document.getElementById('chart-status');
@@ -2357,25 +2399,31 @@
                 return pA - pB || idA - idB;
             });
 
-            const datasets = sortedEntries.slice(0, entryLimit).map(([id, values]) => {
+            const entries = teamView ? teamChartEntries(byPlayer, allLabels, view, mode)
+                : sortedEntries.slice(0, entryLimit);
+            const datasets = entries.map(([id, values]) => {
+                const team = teamView ? values.team : null;
+                const card = team && teams.get(team.id);
                 const player = players.get(id);
                 const isYou = id === ID;
                 const placement = player?.placement;
                 const isTop3 = placement >= 1 && placement <= 3;
-                const isImportant = isYou || (placement >= 1 && placement <= 10);
+                const isImportant = teamView || isYou || (placement >= 1 && placement <= 10);
                 const baseAlpha = isImportant ? 1 : 0.6;
                 const baseWidth = isYou ? 3.5 : (isTop3 ? 2.75 : 1.75);
-                const color = getPlayerChartColor(id, player);
-                const labelName = (player?.nickname || player?.username || `User ${id}`) + (isYou ? ' (You)' : '');
+                const color = card?.color || team?.color || getPlayerChartColor(team?.id ?? id, player);
+                const labelName = teamView
+                    ? (card?.name || team.name || team.acronym || `Team ${team.id}`)
+                    : (player?.nickname || player?.username || `User ${id}`) + (isYou ? ' (You)' : '');
 
                 return {
                     label: labelName,
                     userId: id,
-                    playerSearchText: `${labelName} ${player?.username ?? ''} ${id}`.toLowerCase(),
+                    playerSearchText: `${labelName} ${team?.acronym ?? ''} ${player?.username ?? ''} ${id}`.toLowerCase(),
                     hidden: hiddenChartPlayers.has(id),
                     baseAlpha,
                     baseWidth,
-                    data: chartMetricValues(allLabels, values, view, mode).slice(sliceStart, sliceEnd),
+                    data: (teamView ? values.data : chartMetricValues(allLabels, values, view, mode)).slice(sliceStart, sliceEnd),
                     borderColor: withChartOpacity(color, baseAlpha),
                     backgroundColor: color,
                     borderWidth: baseWidth,
@@ -2445,7 +2493,7 @@
                             label: context => {
                                 const value = context.parsed.y;
                                 if (value == null) return null;
-                                const formatted = placementTotals
+                                const formatted = placementTotals && !teamView
                                     ? `#${value}`
                                     : (daily && value > 0 ? '+' : '') +
                                     value.toLocaleString(undefined, {maximumFractionDigits: 2}) +
@@ -2477,14 +2525,14 @@
                         beginAtZero: daily,
                         title: {
                             display: true,
-                            text: title.toUpperCase(),
+                            text: (teamView ? 'TEAM SUM - ' : '') + title.toUpperCase(),
                             color: '#9ba9bf',
                             font: {size: 11, weight: 'bold'}
                         },
                         ticks: {
                             color: '#9ba9bf',
                             precision: view === 'objective' && matchObjective === 'accuracy' ? 2 : 0,
-                            callback: value => placementTotals ? `#${value}` : formatNumber(value)
+                            callback: value => placementTotals && !teamView ? `#${value}` : formatNumber(value)
                         },
                         grid: {
                             color: ctx => (daily && ctx.tick.value === 0)
@@ -2510,9 +2558,12 @@
             }
 
             renderChartPlayerPicker();
-            chart.setAttribute('aria-label', `Player ${title} over time`);
+            chart.setAttribute('aria-label', `${teamView ? 'Team sum of' : 'Player'} ${title} over time`);
             const hasValues = datasets.some(ds => ds.data.some(v => v !== null));
-            status.textContent = hasValues ? `Showing ${datasets.length} of ${totalPlayers} players by placement.` : daily && rawLabels.length
+            status.textContent = hasValues
+                ? (teamView ? `Showing ${datasets.length} teams.` : `Showing ${datasets.length} of ${totalPlayers} players by placement.`)
+                : teamView && !datasets.length ? 'No team members with recorded metrics.'
+                : daily && rawLabels.length
                 ? 'No first snapshots or consecutive-day changes in this date range.'
                 : startDate || endDate
                     ? 'No metrics recorded in this date range.'
