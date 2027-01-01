@@ -151,37 +151,41 @@ def compare_to_match(user, match_id: int) -> dict:
         match_user["starting_stats"]
     )
 
-    placement = environment.database.fetch_one(
-        """
-        WITH match AS (SELECT *
-                       FROM osu.matches
-                       WHERE id = %s),
-             ranked_users AS (SELECT mu.user_id,
-                                     mu.placement AS old_placement,
-                                     CASE LOWER(TRIM(m.objective))
-                                         WHEN 'reconstructed_pp'
-                                             THEN DENSE_RANK() OVER (ORDER BY mu.reconstructed_pp DESC)
-                                         ELSE DENSE_RANK() OVER (
-                                             ORDER BY (to_jsonb(u) ->> m.objective)::numeric -
-                                                      (mu.starting_stats ->> m.objective)::numeric DESC
-                                             )
-                                         END      AS new_placement
-                              FROM osu.match_users mu
-                                       JOIN match m ON mu.match_id = m.id
-                                       JOIN osu.users u ON mu.user_id = u.id),
-             updated_users AS (
-                 UPDATE osu.match_users AS mu
-                     SET placement = ru.new_placement
-                     FROM ranked_users ru, match m
-                     WHERE mu.user_id = ru.user_id
-                         AND mu.match_id = m.id
-                     RETURNING mu.user_id, ru.new_placement, ru.old_placement)
-        SELECT new_placement, old_placement
-        FROM updated_users
-        WHERE user_id = %s;
-        """,
-        params=(match_id, user["id"])
-    )
+    if match.get("ended"):
+        placement = environment.database.fetch_one("SELECT placement FROM osu.match_users WHERE user_id = %s AND match_id = %s", (user["id"], match["id"]))
+        placement = (placement[0], placement[0])
+    else:
+        placement = environment.database.fetch_one(
+            """
+            WITH match AS (SELECT *
+                           FROM osu.matches
+                           WHERE id = %s),
+                 ranked_users AS (SELECT mu.user_id,
+                                         mu.placement AS old_placement,
+                                         CASE LOWER(TRIM(m.objective))
+                                             WHEN 'reconstructed_pp'
+                                                 THEN DENSE_RANK() OVER (ORDER BY mu.reconstructed_pp DESC)
+                                             ELSE DENSE_RANK() OVER (
+                                                 ORDER BY (to_jsonb(u) ->> m.objective)::numeric -
+                                                          (mu.starting_stats ->> m.objective)::numeric DESC
+                                                 )
+                                             END      AS new_placement
+                                  FROM osu.match_users mu
+                                           JOIN match m ON mu.match_id = m.id
+                                           JOIN osu.users u ON mu.user_id = u.id),
+                 updated_users AS (
+                     UPDATE osu.match_users AS mu
+                         SET placement = ru.new_placement
+                         FROM ranked_users ru, match m
+                         WHERE mu.user_id = ru.user_id
+                             AND mu.match_id = m.id
+                         RETURNING mu.user_id, ru.new_placement, ru.old_placement)
+            SELECT new_placement, old_placement
+            FROM updated_users
+            WHERE user_id = %s;
+            """,
+            params=(match_id, user["id"])
+        )
 
     placement_map = []
 
